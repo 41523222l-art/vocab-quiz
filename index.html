@@ -1,0 +1,75 @@
+<!doctype html><html lang="zh-Hant"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>單字抽考</title><style>
+:root{--h:210;--bg:hsl(var(--h),45%,10%);--card:hsl(var(--h),38%,16%);--ac:hsl(var(--h),85%,62%)}
+*{box-sizing:border-box}body{margin:0;padding:12px;background:var(--bg);color:#eef4ff;font:16px system-ui,sans-serif}
+.c{background:var(--card);padding:12px;border-radius:12px;margin-bottom:10px}
+input,select,button{width:100%;padding:10px;margin-top:6px;border-radius:8px;border:1px solid #456;background:#0c1424;color:#fff;font-size:15px}
+button{background:var(--ac);color:#06121e;font-weight:700;border:0;cursor:pointer}
+button.sub{background:#1b2a44;color:#eef4ff;border:1px solid #456}
+button.del{background:#4c1d2a;color:#fecdd3;border:1px solid #fb7185;width:auto;padding:6px 10px;margin-top:0;font-size:13px}
+button.sm{width:auto;padding:6px 10px;margin-top:0;font-size:13px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px}
+.item{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px;margin-top:6px;border-radius:8px;background:#0c1424;border:1px solid #334a6e}
+.meta{font-size:12px;color:#9fb6d8}
+#w{font-size:26px;font-weight:700;text-align:center;margin:14px 0}#cd{color:var(--ac);font-weight:700}
+</style></head><body>
+<div class="c"><div id="cd">倒計時載入中</div>
+<input id="evn" placeholder="事件名稱"><div class="row"><input id="evd" type="datetime-local"><button onclick="saveEv()">設倒計時</button></div>
+<input id="tmp" type="range" min="25" max="210" value="210" oninput="setH(this.value)"></div>
+<div class="c"><div class="row">
+<select id="sc"><option value="all">綜合考</option><option value="ch">章節考</option><option value="u">單元考</option></select>
+<select id="md"><option value="ec">英譯中</option><option value="ce">中譯英</option></select></div>
+<div class="row"><select id="qb"></select><select id="qc"></select></div><select id="qu"></select>
+<button onclick="start()">開始隨機抽考</button><div id="w">按上方開始</div>
+<input id="ans" placeholder="輸入答案"><button onclick="check()">送出 / 下一題</button><div id="fb"></div></div>
+<div class="c">
+<div class="meta">新增單字到指定書目 / 章節 / 單元</div>
+<div class="row3"><input id="ib" list="lb" placeholder="書目"><input id="ic" list="lc" placeholder="章節"><input id="iu" list="lu" placeholder="單元"></div>
+<datalist id="lb"></datalist><datalist id="lc"></datalist><datalist id="lu"></datalist>
+<div class="row"><input id="ie" placeholder="英文"><input id="iz" placeholder="中文(多義用/)"></div>
+<button onclick="add()">加入此章節 / 單元</button>
+</div>
+<div class="c">
+<div class="meta" id="cnt">單字庫清單</div>
+<div class="row3"><select id="fbk" onchange="renderList()"></select><select id="fch" onchange="renderList()"></select><select id="fun" onchange="renderList()"></select></div>
+<div id="list"></div>
+</div>
+<script>
+const K="vq1",S=JSON.parse(localStorage.getItem(K)||'{"h":210,"ev":{"n":"總複習","d":"2027-01-31T09:00"},"it":[{"b":"核心","c":"Ch1","u":"U1","e":"canopy","z":"樹冠層"},{"b":"核心","c":"Ch1","u":"U2","e":"erosion","z":"侵蝕"}]}');
+const $=i=>document.getElementById(i),sv=()=>localStorage.setItem(K,JSON.stringify(S));
+let Q=[],i=0,ok=0,nx=0;
+function esc(s){return String(s||"").replace(/[&<>"']/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m]))}
+function setH(v){S.h=+v;document.documentElement.style.setProperty("--h",v);$("tmp").value=v;sv()}
+function tick(){let t=Date.parse((S.ev.d.length==16?S.ev.d+":00":S.ev.d)+"+08:00")-Date.now(),p=t<0?"已過 ":"剩 ";t=Math.floor(Math.abs(t)/1000);$("cd").textContent=`${S.ev.n}(台北) ${p}${Math.floor(t/86400)}天${Math.floor(t%86400/3600)}時${Math.floor(t%3600/60)}分${t%60}秒`}
+function saveEv(){if($("evn").value&&$("evd").value){S.ev={n:$("evn").value,d:$("evd").value};sv();tick()}}
+function opt(id,arr,allTxt){let el=$(id),prev=el.value,u=[...new Set(arr.filter(Boolean))];el.innerHTML=`<option value="*">${allTxt}</option>`+u.map(x=>`<option value="${esc(x)}">${esc(x)}</option>`).join("");if([...el.options].some(o=>o.value===prev))el.value=prev}
+function dl(id,arr){$(id).innerHTML=[...new Set(arr.filter(Boolean))].map(x=>`<option value="${esc(x)}">`).join("")}
+function sync(){
+  let bs=S.it.map(x=>x.b),cs=S.it.map(x=>x.c),us=S.it.map(x=>x.u);
+  opt("qb",bs,"全部書目");opt("qc",cs,"全部章節");opt("qu",us,"全部單元");
+  opt("fbk",bs,"全部書目");opt("fch",cs,"全部章節");opt("fun",us,"全部單元");
+  dl("lb",bs);dl("lc",cs);dl("lu",us);
+  renderList();
+}
+function renderList(){
+  let b=$("fbk").value,c=$("fch").value,u=$("fun").value;
+  let rows=S.it.map((x,idx)=>({x,idx})).filter(r=>(b=="*"||r.x.b==b)&&(c=="*"||r.x.c==c)&&(u=="*"||r.x.u==u));
+  $("cnt").textContent=`目前顯示 ${rows.length} 筆 / 總共 ${S.it.length} 個單字`;
+  $("list").innerHTML=rows.length?rows.map(({x,idx})=>`<div class="item"><div><div><b>${esc(x.e)}</b> — ${esc(x.z)}</div><div class="meta">${esc(x.b)} / ${esc(x.c)} / ${esc(x.u)}</div></div><div style="display:flex;gap:4px"><button class="sub sm" onclick="pickUnit(${idx})">同單元新增</button><button class="del" onclick="delWord(${idx})">刪除</button></div></div>`).join(""):'<div class="meta" style="margin-top:8px">這個篩選範圍目前沒有單字</div>';
+}
+function pickUnit(idx){let x=S.it[idx];$("ib").value=x.b;$("ic").value=x.c;$("iu").value=x.u;$("ie").focus()}
+function delWord(idx){S.it.splice(idx,1);sv();sync()}
+function add(){
+  let e=$("ie").value.trim(),z=$("iz").value.trim();
+  if(!e||!z)return;
+  S.it.push({b:$("ib").value.trim()||"預設",c:$("ic").value.trim()||"Ch1",u:$("iu").value.trim()||"U1",e,z});
+  $("ie").value=$("iz").value="";
+  sv();sync();
+}
+function start(){let p=S.it.filter(x=>($("qb").value=="*"||x.b==$("qb").value)&&($("sc").value=="all"||$("qc").value=="*"||x.c==$("qc").value)&&($("sc").value!="u"||$("qu").value=="*"||x.u==$("qu").value));Q=p.sort(()=>Math.random()-.5);i=ok=nx=0;show()}
+function show(){if(!Q.length)return $("w").textContent="範圍內無單字";if(i>=Q.length)return $("w").textContent=`完成 ${ok}/${Q.length}`;$("w").textContent=$("md").value=="ec"?Q[i].e:Q[i].z;$("ans").value="";$("fb").textContent=""}
+function check(){if(!Q.length||i>=Q.length)return;if(nx){nx=0;i++;return show()}let x=Q[i],t=($("md").value=="ec"?x.z:x.e).split("/").map(s=>s.trim().toLowerCase()),g=t.includes($("ans").value.trim().toLowerCase());if(g)ok++;$("fb").textContent=g?"答對！":`答錯：${t.join("/")}`;nx=1}
+setH(S.h);sync();tick();setInterval(tick,1000);
+</script></body></html>
