@@ -1,75 +1,871 @@
-<!doctype html><html lang="zh-Hant"><head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>單字抽考</title><style>
-:root{--h:210;--bg:hsl(var(--h),45%,10%);--card:hsl(var(--h),38%,16%);--ac:hsl(var(--h),85%,62%)}
-*{box-sizing:border-box}body{margin:0;padding:12px;background:var(--bg);color:#eef4ff;font:16px system-ui,sans-serif}
-.c{background:var(--card);padding:12px;border-radius:12px;margin-bottom:10px}
-input,select,button{width:100%;padding:10px;margin-top:6px;border-radius:8px;border:1px solid #456;background:#0c1424;color:#fff;font-size:15px}
-button{background:var(--ac);color:#06121e;font-weight:700;border:0;cursor:pointer}
-button.sub{background:#1b2a44;color:#eef4ff;border:1px solid #456}
-button.del{background:#4c1d2a;color:#fecdd3;border:1px solid #fb7185;width:auto;padding:6px 10px;margin-top:0;font-size:13px}
-button.sm{width:auto;padding:6px 10px;margin-top:0;font-size:13px}
-.row{display:grid;grid-template-columns:1fr 1fr;gap:6px}
-.row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px}
-.item{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px;margin-top:6px;border-radius:8px;background:#0c1424;border:1px solid #334a6e}
-.meta{font-size:12px;color:#9fb6d8}
-#w{font-size:26px;font-weight:700;text-align:center;margin:14px 0}#cd{color:var(--ac);font-weight:700}
-</style></head><body>
-<div class="c"><div id="cd">倒計時載入中</div>
-<input id="evn" placeholder="事件名稱"><div class="row"><input id="evd" type="datetime-local"><button onclick="saveEv()">設倒計時</button></div>
-<input id="tmp" type="range" min="25" max="210" value="210" oninput="setH(this.value)"></div>
-<div class="c"><div class="row">
-<select id="sc"><option value="all">綜合考</option><option value="ch">章節考</option><option value="u">單元考</option></select>
-<select id="md"><option value="ec">英譯中</option><option value="ce">中譯英</option></select></div>
-<div class="row"><select id="qb"></select><select id="qc"></select></div><select id="qu"></select>
-<button onclick="start()">開始隨機抽考</button><div id="w">按上方開始</div>
-<input id="ans" placeholder="輸入答案"><button onclick="check()">送出 / 下一題</button><div id="fb"></div></div>
-<div class="c">
-<div class="meta">新增單字到指定書目 / 章節 / 單元</div>
-<div class="row3"><input id="ib" list="lb" placeholder="書目"><input id="ic" list="lc" placeholder="章節"><input id="iu" list="lu" placeholder="單元"></div>
-<datalist id="lb"></datalist><datalist id="lc"></datalist><datalist id="lu"></datalist>
-<div class="row"><input id="ie" placeholder="英文"><input id="iz" placeholder="中文(多義用/)"></div>
-<button onclick="add()">加入此章節 / 單元</button>
-</div>
-<div class="c">
-<div class="meta" id="cnt">單字庫清單</div>
-<div class="row3"><select id="fbk" onchange="renderList()"></select><select id="fch" onchange="renderList()"></select><select id="fun" onchange="renderList()"></select></div>
-<div id="list"></div>
+<!doctype html>
+<html lang="zh-Hant" translate="no" class="notranslate">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<meta name="google" content="notranslate">
+<title>單字無限抽考器</title>
+<style>
+  :root {
+    --h: 205;
+    --bg: hsl(var(--h), 26%, 9%);
+    --card: hsl(var(--h), 24%, 14%);
+    --input: hsl(var(--h), 22%, 18%);
+    --line: hsl(var(--h), 20%, 26%);
+    --text: hsl(var(--h), 15%, 94%);
+    --muted: hsl(var(--h), 12%, 68%);
+    --accent: hsl(var(--h), 82%, 60%);
+    --accent-ink: hsl(var(--h), 35%, 10%);
+    --ok: #38d996;
+    --bad: #ff6b6b;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans TC", sans-serif;
+    line-height: 1.45;
+  }
+  .wrap { max-width: 540px; margin: 0 auto; padding: 12px 12px 36px; }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 13px;
+    margin-bottom: 11px;
+  }
+  .row-between { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .cd-name { font-size: 14px; font-weight: 700; color: var(--accent); }
+  .cd-val { font-size: 20px; font-weight: 800; font-variant-numeric: tabular-nums; margin: 4px 0 8px; }
+  .badge {
+    font-size: 12px; padding: 2px 8px; border-radius: 999px;
+    background: var(--input); border: 1px solid var(--line); color: var(--muted);
+  }
+  .slider-row { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); }
+  input[type="range"] { flex: 1; accent-color: var(--accent); height: 26px; }
+  .tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 11px; }
+  .tab-btn {
+    border: 1px solid var(--line); background: var(--card); color: var(--muted);
+    padding: 10px 4px; border-radius: 11px; font-size: 14px; font-weight: 700; cursor: pointer;
+  }
+  .tab-btn.active { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+  .panel { display: none; }
+  .panel.active { display: block; }
+  label { display: block; font-size: 12px; color: var(--muted); margin: 8px 0 4px; }
+  input[type="text"], input[type="datetime-local"], select {
+    width: 100%; background: var(--input); color: var(--text);
+    border: 1px solid var(--line); border-radius: 10px;
+    padding: 10px 11px; font-size: 16px; outline: none;
+  }
+  input:focus, select:focus { border-color: var(--accent); }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
+  .btn {
+    width: 100%; border: 1px solid var(--line); background: var(--input); color: var(--text);
+    padding: 11px 10px; border-radius: 10px; font-size: 15px; font-weight: 700;
+    margin-top: 9px; cursor: pointer;
+  }
+  .btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+  .btn.ok-btn { background: var(--ok); color: #08261a; border-color: var(--ok); }
+  .btn.danger { color: var(--bad); border-color: var(--bad); background: transparent; }
+  .btn.sm { width: auto; padding: 5px 9px; font-size: 12px; margin-top: 0; border-radius: 8px; }
+  .mode-banner {
+    font-size: 12px; font-weight: 700; text-align: center;
+    padding: 5px 8px; border-radius: 8px; margin-bottom: 8px;
+    background: var(--input); color: var(--accent); border: 1px solid var(--line);
+  }
+  .mode-banner.wrong-mode { color: #1f0909; background: var(--bad); border-color: var(--bad); }
+  .prompt-box {
+    text-align: center; padding: 18px 10px;
+    border: 1px dashed var(--line); border-radius: 12px; margin: 6px 0 10px;
+  }
+  .prompt-meta { font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+  .prompt-word { font-size: 28px; font-weight: 800; word-break: break-word; margin-bottom: 10px; }
+  .choices { display: grid; grid-template-columns: 1fr; gap: 8px; margin-top: 6px; }
+  .choice-btn {
+    width: 100%; text-align: left; padding: 12px; border-radius: 10px;
+    border: 1px solid var(--line); background: var(--input); color: var(--text);
+    font-size: 16px; font-weight: 600; cursor: pointer;
+  }
+  .choice-btn.correct { background: rgba(56, 217, 150, 0.22); border-color: var(--ok); color: var(--ok); }
+  .choice-btn.wrong { background: rgba(255, 107, 107, 0.22); border-color: var(--bad); color: var(--bad); }
+  .choice-btn:disabled { cursor: default; }
+  .feedback { min-height: 24px; font-size: 15px; font-weight: 700; text-align: center; margin-top: 10px; }
+  .ok { color: var(--ok); }
+  .bad { color: var(--bad); }
+  .muted { color: var(--muted); font-size: 12px; }
+  .item-row {
+    border: 1px solid var(--line); border-radius: 10px;
+    padding: 10px; margin-top: 8px; background: var(--input);
+  }
+  .item-en { font-size: 17px; font-weight: 800; }
+  .item-zh { font-size: 14px; margin-top: 2px; }
+  .item-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body translate="no" class="notranslate">
+<div class="wrap notranslate" translate="no">
+  <div class="card">
+    <div class="row-between">
+      <div class="cd-name" id="cd-title">重要目標倒計時</div>
+      <div style="display:flex;gap:6px;align-items:center;">
+        <span class="badge" id="temp-badge">冷色</span>
+        <button class="btn sm" id="btn-toggle-ev">設定時間</button>
+      </div>
+    </div>
+    <div class="cd-val" id="cd-display">計算中</div>
+    <div class="slider-row">
+      <span>暖</span>
+      <input type="range" id="hue-slider" min="25" max="210" value="205">
+      <span>冷</span>
+    </div>
+    <div id="ev-editor" class="hidden" style="margin-top:8px;border-top:1px solid var(--line);padding-top:8px;">
+      <label>事件名稱</label>
+      <input type="text" id="ev-name-in" placeholder="例如 轉學考英文">
+      <label>目標時間 台灣時間</label>
+      <input type="datetime-local" id="ev-date-in">
+      <button class="btn primary" id="btn-save-ev">儲存倒計時</button>
+    </div>
+  </div>
+
+  <div class="tabs">
+    <button class="tab-btn active" data-tab="quiz">無限抽考</button>
+    <button class="tab-btn" data-tab="wrong">錯題本 (<span id="tab-wr-count">0</span>)</button>
+    <button class="tab-btn" data-tab="bank">單字庫 (<span id="tab-it-count">0</span>)</button>
+  </div>
+
+  <section id="panel-quiz" class="panel active">
+    <div class="card">
+      <div class="grid-2">
+        <div>
+          <label>抽考範圍</label>
+          <select id="q-scope">
+            <option value="綜合考">綜合考</option>
+            <option value="章節考">章節考</option>
+            <option value="單元考">單元考</option>
+          </select>
+        </div>
+        <div>
+          <label>翻譯方向</label>
+          <select id="q-dir">
+            <option value="英譯中">英譯中</option>
+            <option value="中譯英">中譯英</option>
+          </select>
+        </div>
+      </div>
+      <div class="grid-2">
+        <div>
+          <label>作答模式</label>
+          <select id="q-mode">
+            <option value="選擇題">選擇題 4選1</option>
+            <option value="打字輸入">打字輸入</option>
+          </select>
+        </div>
+        <div>
+          <label>書目</label>
+          <select id="q-book"></select>
+        </div>
+      </div>
+      <div class="grid-2" id="q-sub-filters">
+        <div id="wrap-q-ch">
+          <label>章節</label>
+          <select id="q-ch"></select>
+        </div>
+        <div id="wrap-q-unit">
+          <label>單元</label>
+          <select id="q-unit"></select>
+        </div>
+      </div>
+      <button class="btn primary" id="btn-reset-quiz">重設題組並重新洗牌</button>
+    </div>
+
+    <div class="card">
+      <div class="mode-banner" id="quiz-banner">一般無限循環模式</div>
+      <div class="prompt-box notranslate" translate="no">
+        <div class="prompt-meta" id="q-meta">第 1 輪</div>
+        <div class="prompt-word notranslate" translate="no" id="q-word">尚無單字</div>
+        <button class="btn sm" id="btn-speak-q">朗讀單字</button>
+      </div>
+      <div id="area-mc" class="choices notranslate" translate="no"></div>
+      <div id="area-type" class="hidden">
+        <input type="text" id="type-input" placeholder="輸入答案 多義可寫任一中文" autocomplete="off" autocapitalize="off" spellcheck="false">
+        <button class="btn primary" id="btn-submit-type">送出答案</button>
+      </div>
+      <div class="feedback" id="q-feedback"></div>
+      <button class="btn ok-btn hidden" id="btn-next-q">下一題</button>
+    </div>
+  </section>
+
+  <section id="panel-wrong" class="panel">
+    <div class="card">
+      <div style="font-weight:700;font-size:15px;">目前累積錯題 <span id="wr-count-label">0</span> 題</div>
+      <div class="muted">啟動重做錯題本並做完一輪後 錯題會自動清空</div>
+      <div class="grid-2">
+        <button class="btn primary" id="btn-start-wrong">重做錯題本</button>
+        <button class="btn danger" id="btn-clear-wrong">手動清空錯題</button>
+      </div>
+    </div>
+    <div class="card">
+      <div class="muted">錯題清單</div>
+      <div id="wrong-list" class="notranslate" translate="no"></div>
+    </div>
+  </section>
+
+  <section id="panel-bank" class="panel">
+    <div class="card">
+      <div style="font-weight:700;font-size:15px;margin-bottom:4px;">新增單字</div>
+      <div class="grid-3">
+        <div>
+          <label>書目</label>
+          <input type="text" id="add-b" list="dl-b" placeholder="核心單字">
+          <datalist id="dl-b"></datalist>
+        </div>
+        <div>
+          <label>章節</label>
+          <input type="text" id="add-c" list="dl-c" placeholder="Ch1">
+          <datalist id="dl-c"></datalist>
+        </div>
+        <div>
+          <label>單元</label>
+          <input type="text" id="add-u" list="dl-u" placeholder="Unit1">
+          <datalist id="dl-u"></datalist>
+        </div>
+      </div>
+      <label>英文單字</label>
+      <input type="text" id="add-e" placeholder="例如 abandon" autocomplete="off" autocapitalize="off">
+      <label>中文釋義 多義用 / 分隔</label>
+      <input type="text" id="add-z" placeholder="例如 放棄/遺棄">
+      <button class="btn primary" id="btn-add-word">加入單字庫</button>
+    </div>
+
+    <div class="card">
+      <div style="font-weight:700;font-size:15px;">單字庫篩選檢視</div>
+      <div class="grid-3">
+        <div>
+          <label>書目</label>
+          <select id="f-b"></select>
+        </div>
+        <div>
+          <label>章節</label>
+          <select id="f-c"></select>
+        </div>
+        <div>
+          <label>單元</label>
+          <select id="f-u"></select>
+        </div>
+      </div>
+      <div class="muted" id="bank-summary" style="margin-top:8px;">共 0 筆</div>
+      <div id="bank-list" class="notranslate" translate="no"></div>
+    </div>
+  </section>
 </div>
 <script>
-const K="vq1",S=JSON.parse(localStorage.getItem(K)||'{"h":210,"ev":{"n":"總複習","d":"2027-01-31T09:00"},"it":[{"b":"核心","c":"Ch1","u":"U1","e":"canopy","z":"樹冠層"},{"b":"核心","c":"Ch1","u":"U2","e":"erosion","z":"侵蝕"}]}');
-const $=i=>document.getElementById(i),sv=()=>localStorage.setItem(K,JSON.stringify(S));
-let Q=[],i=0,ok=0,nx=0;
-function esc(s){return String(s||"").replace(/[&<>"']/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m]))}
-function setH(v){S.h=+v;document.documentElement.style.setProperty("--h",v);$("tmp").value=v;sv()}
-function tick(){let t=Date.parse((S.ev.d.length==16?S.ev.d+":00":S.ev.d)+"+08:00")-Date.now(),p=t<0?"已過 ":"剩 ";t=Math.floor(Math.abs(t)/1000);$("cd").textContent=`${S.ev.n}(台北) ${p}${Math.floor(t/86400)}天${Math.floor(t%86400/3600)}時${Math.floor(t%3600/60)}分${t%60}秒`}
-function saveEv(){if($("evn").value&&$("evd").value){S.ev={n:$("evn").value,d:$("evd").value};sv();tick()}}
-function opt(id,arr,allTxt){let el=$(id),prev=el.value,u=[...new Set(arr.filter(Boolean))];el.innerHTML=`<option value="*">${allTxt}</option>`+u.map(x=>`<option value="${esc(x)}">${esc(x)}</option>`).join("");if([...el.options].some(o=>o.value===prev))el.value=prev}
-function dl(id,arr){$(id).innerHTML=[...new Set(arr.filter(Boolean))].map(x=>`<option value="${esc(x)}">`).join("")}
-function sync(){
-  let bs=S.it.map(x=>x.b),cs=S.it.map(x=>x.c),us=S.it.map(x=>x.u);
-  opt("qb",bs,"全部書目");opt("qc",cs,"全部章節");opt("qu",us,"全部單元");
-  opt("fbk",bs,"全部書目");opt("fch",cs,"全部章節");opt("fun",us,"全部單元");
-  dl("lb",bs);dl("lc",cs);dl("lu",us);
-  renderList();
+(function () {
+"use strict";
+var STORAGE_KEY = "vq1";
+var emptyArr = function () { return new Array(); };
+var DEFAULT_STATE = {
+  h: 205,
+  ev: { n: "單字總複習目標", d: "2027-07-01T09:00" },
+  it: [
+    { b: "核心單字", c: "Ch1", u: "Unit1", e: "abandon", z: "放棄/遺棄" },
+    { b: "核心單字", c: "Ch1", u: "Unit1", e: "canopy", z: "樹冠層/頂棚" },
+    { b: "核心單字", c: "Ch1", u: "Unit2", e: "erosion", z: "侵蝕/腐蝕" },
+    { b: "核心單字", c: "Ch1", u: "Unit2", e: "allotment", z: "配給地/分配" }
+  ],
+  wr: emptyArr()
+};
+
+function el(id) {
+  return document.getElementById(id);
 }
-function renderList(){
-  let b=$("fbk").value,c=$("fch").value,u=$("fun").value;
-  let rows=S.it.map((x,idx)=>({x,idx})).filter(r=>(b=="*"||r.x.b==b)&&(c=="*"||r.x.c==c)&&(u=="*"||r.x.u==u));
-  $("cnt").textContent=`目前顯示 ${rows.length} 筆 / 總共 ${S.it.length} 個單字`;
-  $("list").innerHTML=rows.length?rows.map(({x,idx})=>`<div class="item"><div><div><b>${esc(x.e)}</b> — ${esc(x.z)}</div><div class="meta">${esc(x.b)} / ${esc(x.c)} / ${esc(x.u)}</div></div><div style="display:flex;gap:4px"><button class="sub sm" onclick="pickUnit(${idx})">同單元新增</button><button class="del" onclick="delWord(${idx})">刪除</button></div></div>`).join(""):'<div class="meta" style="margin-top:8px">這個篩選範圍目前沒有單字</div>';
+
+function normalizeItem(x) {
+  if (!x || typeof x !== "object") return null;
+  var b = String(x.b || "").trim();
+  var c = String(x.c || "").trim();
+  var u = String(x.u || "").trim();
+  var e = String(x.e || "").trim();
+  var z = String(x.z || "").trim();
+  if (!e || !z) return null;
+  return { b: b || "未分類", c: c || "Ch1", u: u || "Unit1", e: e, z: z };
 }
-function pickUnit(idx){let x=S.it[idx];$("ib").value=x.b;$("ic").value=x.c;$("iu").value=x.u;$("ie").focus()}
-function delWord(idx){S.it.splice(idx,1);sv();sync()}
-function add(){
-  let e=$("ie").value.trim(),z=$("iz").value.trim();
-  if(!e||!z)return;
-  S.it.push({b:$("ib").value.trim()||"預設",c:$("ic").value.trim()||"Ch1",u:$("iu").value.trim()||"U1",e,z});
-  $("ie").value=$("iz").value="";
-  sv();sync();
+
+function loadState() {
+  try {
+    var raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) {
+      var initCopy = JSON.parse(JSON.stringify(DEFAULT_STATE));
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(initCopy));
+      return initCopy;
+    }
+    var parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object") {
+      return JSON.parse(JSON.stringify(DEFAULT_STATE));
+    }
+    var hVal = Number(parsed.h);
+    if (isNaN(hVal) || hVal < 25 || hVal > 210) hVal = 205;
+    var evVal = (parsed.ev && typeof parsed.ev === "object")
+      ? { n: String(parsed.ev.n || "重要目標倒計時"), d: String(parsed.ev.d || "2027-07-01T09:00") }
+      : { n: "重要目標倒計時", d: "2027-07-01T09:00" };
+    var itVal = Array.isArray(parsed.it) ? parsed.it.map(normalizeItem).filter(Boolean) : emptyArr();
+    var wrVal = Array.isArray(parsed.wr) ? parsed.wr.map(normalizeItem).filter(Boolean) : emptyArr();
+    var clean = { h: hVal, ev: evVal, it: itVal, wr: wrVal };
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(clean));
+    return clean;
+  } catch (err) {
+    return JSON.parse(JSON.stringify(DEFAULT_STATE));
+  }
 }
-function start(){let p=S.it.filter(x=>($("qb").value=="*"||x.b==$("qb").value)&&($("sc").value=="all"||$("qc").value=="*"||x.c==$("qc").value)&&($("sc").value!="u"||$("qu").value=="*"||x.u==$("qu").value));Q=p.sort(()=>Math.random()-.5);i=ok=nx=0;show()}
-function show(){if(!Q.length)return $("w").textContent="範圍內無單字";if(i>=Q.length)return $("w").textContent=`完成 ${ok}/${Q.length}`;$("w").textContent=$("md").value=="ec"?Q[i].e:Q[i].z;$("ans").value="";$("fb").textContent=""}
-function check(){if(!Q.length||i>=Q.length)return;if(nx){nx=0;i++;return show()}let x=Q[i],t=($("md").value=="ec"?x.z:x.e).split("/").map(s=>s.trim().toLowerCase()),g=t.includes($("ans").value.trim().toLowerCase());if(g)ok++;$("fb").textContent=g?"答對！":`答錯：${t.join("/")}`;nx=1}
-setH(S.h);sync();tick();setInterval(tick,1000);
-</script></body></html>
+
+var S = loadState();
+var Q = {
+  isWrongMode: false,
+  pool: emptyArr(),
+  queue: emptyArr(),
+  idx: 0,
+  round: 1,
+  correctCount: 0,
+  current: null,
+  lastKey: "",
+  answered: false
+};
+
+function saveState() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(S));
+  } catch (err) {
+    alert("儲存失敗 請確認瀏覽器空間");
+  }
+}
+
+function itemKey(item) {
+  return [item.b, item.c, item.u, item.e.toLowerCase(), item.z].join("||");
+}
+
+function applyHue(hVal) {
+  var h = Math.max(25, Math.min(210, Number(hVal) || 205));
+  S.h = h;
+  document.documentElement.style.setProperty("--h", String(h));
+  el("hue-slider").value = String(h);
+  el("temp-badge").textContent = h < 95 ? "暖色" : (h < 155 ? "中性" : "冷色");
+}
+
+function updateCountdown() {
+  el("cd-title").textContent = S.ev.n || "重要目標倒計時";
+  var dtStr = S.ev.d || "";
+  if (!dtStr) {
+    el("cd-display").textContent = "尚未設定日期";
+    return;
+  }
+  var targetMs = Date.parse(dtStr + ":00+08:00");
+  if (isNaN(targetMs)) {
+    el("cd-display").textContent = "日期格式無效";
+    return;
+  }
+  var diff = targetMs - Date.now();
+  var passed = diff < 0;
+  var absSec = Math.floor(Math.abs(diff) / 1000);
+  var days = Math.floor(absSec / 86400);
+  var hrs = Math.floor((absSec % 86400) / 3600);
+  var mins = Math.floor((absSec % 3600) / 60);
+  var secs = absSec % 60;
+  var pad = function (n) { return n < 10 ? "0" + n : String(n); };
+  var prefix = passed ? "已過 " : "剩餘 ";
+  el("cd-display").textContent = prefix + days + "天 " + pad(hrs) + "時 " + pad(mins) + "分 " + pad(secs) + "秒";
+}
+
+function speakEnglish(word) {
+  if (!word) return;
+  if (!("speechSynthesis" in window)) {
+    alert("此瀏覽器不支援語音朗讀");
+    return;
+  }
+  try {
+    window.speechSynthesis.cancel();
+    var utter = new SpeechSynthesisUtterance(String(word));
+    utter.lang = "en-US";
+    utter.rate = 0.95;
+    window.speechSynthesis.speak(utter);
+  } catch (err) {}
+}
+
+function uniqueValues(list, key) {
+  var map = {};
+  var out = emptyArr();
+  for (var i = 0; i < list.length; i++) {
+    var v = list[i][key];
+    if (v && !map[v]) {
+      map[v] = true;
+      out.push(v);
+    }
+  }
+  return out;
+}
+
+function fillSelect(selectEl, options, keepValue, includeAllLabel) {
+  var prev = keepValue !== undefined ? keepValue : selectEl.value;
+  selectEl.innerHTML = "";
+  if (includeAllLabel) {
+    var optAll = document.createElement("option");
+    optAll.value = "**ALL**";
+    optAll.textContent = includeAllLabel;
+    selectEl.appendChild(optAll);
+  }
+  for (var i = 0; i < options.length; i++) {
+    var opt = document.createElement("option");
+    opt.value = options[i];
+    opt.textContent = options[i];
+    selectEl.appendChild(opt);
+  }
+  if (prev && Array.prototype.some.call(selectEl.options, function (o) { return o.value === prev; })) {
+    selectEl.value = prev;
+  } else if (selectEl.options.length > 0) {
+    selectEl.selectedIndex = 0;
+  }
+}
+
+function syncQuizSelectors() {
+  var books = uniqueValues(S.it, "b");
+  fillSelect(el("q-book"), books, el("q-book").value, null);
+  var selB = el("q-book").value;
+  var byB = S.it.filter(function (x) { return x.b === selB; });
+  fillSelect(el("q-ch"), uniqueValues(byB, "c"), el("q-ch").value, null);
+  var selC = el("q-ch").value;
+  var byBC = byB.filter(function (x) { return x.c === selC; });
+  fillSelect(el("q-unit"), uniqueValues(byBC, "u"), el("q-unit").value, null);
+  var scope = el("q-scope").value;
+  el("wrap-q-ch").classList.toggle("hidden", scope === "綜合考");
+  el("wrap-q-unit").classList.toggle("hidden", scope !== "單元考");
+}
+
+function syncBankSelectors() {
+  var books = uniqueValues(S.it, "b");
+  fillSelect(el("f-b"), books, el("f-b").value, "全部書目");
+  var fb = el("f-b").value;
+  var listB = fb === "**ALL**" ? S.it : S.it.filter(function (x) { return x.b === fb; });
+  fillSelect(el("f-c"), uniqueValues(listB, "c"), el("f-c").value, "全部章節");
+  var fc = el("f-c").value;
+  var listBC = fc === "**ALL**" ? listB : listB.filter(function (x) { return x.c === fc; });
+  fillSelect(el("f-u"), uniqueValues(listBC, "u"), el("f-u").value, "全部單元");
+  var dlB = el("dl-b");
+  var dlC = el("dl-c");
+  var dlU = el("dl-u");
+  dlB.innerHTML = "";
+  dlC.innerHTML = "";
+  dlU.innerHTML = "";
+  uniqueValues(S.it, "b").forEach(function (v) {
+    var o = document.createElement("option"); o.value = v; dlB.appendChild(o);
+  });
+  uniqueValues(S.it, "c").forEach(function (v) {
+    var o = document.createElement("option"); o.value = v; dlC.appendChild(o);
+  });
+  uniqueValues(S.it, "u").forEach(function (v) {
+    var o = document.createElement("option"); o.value = v; dlU.appendChild(o);
+  });
+}
+
+function updateCounts() {
+  el("tab-wr-count").textContent = String(S.wr.length);
+  el("tab-it-count").textContent = String(S.it.length);
+  el("wr-count-label").textContent = String(S.wr.length);
+}
+function shuffle(arr) {
+  var a = arr.slice();
+  for (var i = a.length - 1; i > 0; i--) {
+    var j = Math.floor(Math.random() * (i + 1));
+    var tmp = a[i];
+    a[i] = a[j];
+    a[j] = tmp;
+  }
+  return a;
+}
+
+function getSelectedScopePool() {
+  var scope = el("q-scope").value;
+  var b = el("q-book").value;
+  var c = el("q-ch").value;
+  var u = el("q-unit").value;
+  return S.it.filter(function (x) {
+    if (x.b !== b) return false;
+    if (scope === "章節考" && x.c !== c) return false;
+    if (scope === "單元考" && (x.c !== c || x.u !== u)) return false;
+    return true;
+  });
+}
+
+function buildNextRoundQueue(avoidKey) {
+  var q = shuffle(Q.pool);
+  if (q.length > 1 && avoidKey && itemKey(q[0]) === avoidKey) {
+    var swapIdx = 1 + Math.floor(Math.random() * (q.length - 1));
+    var tmp = q[0];
+    q[0] = q[swapIdx];
+    q[swapIdx] = tmp;
+  }
+  return q;
+}
+
+function startQuizSession(wrongMode) {
+  Q.isWrongMode = Boolean(wrongMode);
+  Q.pool = Q.isWrongMode ? S.wr.slice() : getSelectedScopePool();
+  Q.round = 1;
+  Q.idx = 0;
+  Q.correctCount = 0;
+  Q.lastKey = "";
+  Q.queue = buildNextRoundQueue("");
+  var banner = el("quiz-banner");
+  if (Q.isWrongMode) {
+    banner.textContent = "錯題本重練模式 做完共 " + Q.pool.length + " 題後自動清空";
+    banner.classList.add("wrong-mode");
+  } else {
+    banner.textContent = "一般無限循環模式";
+    banner.classList.remove("wrong-mode");
+  }
+  renderQuestion();
+}
+
+function renderChoices(correctItem, dir) {
+  var box = el("area-mc");
+  box.innerHTML = "";
+  var correctText = dir === "英譯中" ? correctItem.z : correctItem.e;
+  var used = {};
+  used[correctText.toLowerCase()] = true;
+  var distractors = emptyArr();
+  var candidates = shuffle(S.it);
+  for (var i = 0; i < candidates.length && distractors.length < 3; i++) {
+    var candText = dir === "英譯中" ? candidates[i].z : candidates[i].e;
+    var norm = candText.trim().toLowerCase();
+    if (norm && !used[norm]) {
+      used[norm] = true;
+      distractors.push({ text: candText, isCorrect: false });
+    }
+  }
+  var options = shuffle([{ text: correctText, isCorrect: true }].concat(distractors));
+  options.forEach(function (opt) {
+    var btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "choice-btn notranslate";
+    btn.setAttribute("translate", "no");
+    btn.textContent = opt.text;
+    btn.addEventListener("click", function () {
+      if (Q.answered || !Q.current) return;
+      Q.answered = true;
+      var btns = el("area-mc").querySelectorAll(".choice-btn");
+      for (var k = 0; k < btns.length; k++) {
+        btns[k].disabled = true;
+        if (options[k] && options[k].isCorrect) btns[k].classList.add("correct");
+      }
+      if (!opt.isCorrect) btn.classList.add("wrong");
+      finalizeAnswer(opt.isCorrect);
+    });
+    box.appendChild(btn);
+  });
+}
+
+function renderQuestion() {
+  el("q-feedback").textContent = "";
+  el("q-feedback").className = "feedback";
+  el("btn-next-q").classList.add("hidden");
+  Q.answered = false;
+  var mode = el("q-mode").value;
+  el("area-mc").classList.toggle("hidden", mode !== "選擇題");
+  el("area-type").classList.toggle("hidden", mode !== "打字輸入");
+  if (Q.pool.length === 0) {
+    Q.current = null;
+    el("q-meta").textContent = "題庫無符合單字";
+    el("q-word").textContent = Q.isWrongMode ? "目前沒有錯題" : "請先新增單字";
+    el("area-mc").innerHTML = "";
+    el("type-input").value = "";
+    return;
+  }
+  if (Q.idx >= Q.queue.length) {
+    if (Q.isWrongMode) {
+      S.wr = emptyArr();
+      saveState();
+      updateCounts();
+      renderWrongList();
+      alert("完成錯題本一輪 錯題已自動清空");
+      startQuizSession(false);
+      return;
+    }
+    Q.round += 1;
+    Q.idx = 0;
+    Q.queue = buildNextRoundQueue(Q.lastKey);
+  }
+  var item = Q.queue[Q.idx];
+  Q.current = item;
+  Q.lastKey = itemKey(item);
+  var dir = el("q-dir").value;
+  el("q-meta").textContent = "第 " + Q.round + " 輪 進度 " + (Q.idx + 1) + " / " + Q.queue.length + " 答對 " + Q.correctCount;
+  el("q-word").textContent = dir === "英譯中" ? item.e : item.z;
+  if (mode === "選擇題") {
+    renderChoices(item, dir);
+  } else {
+    var inp = el("type-input");
+    inp.value = "";
+    inp.disabled = false;
+    el("btn-submit-type").disabled = false;
+    setTimeout(function () { inp.focus(); }, 30);
+  }
+}
+
+function splitMeanings(str) {
+  return String(str || "")
+    .split(/[/／,，;；、]+/)
+    .map(function (s) { return s.replace(/[\s\u3000]+/g, " ").trim().toLowerCase(); })
+    .filter(Boolean);
+}
+
+function handleTypedSubmit() {
+  if (Q.answered || !Q.current) return;
+  var userNorm = String(el("type-input").value || "").replace(/[\s\u3000]+/g, " ").trim().toLowerCase();
+  if (!userNorm) return;
+  Q.answered = true;
+  el("type-input").disabled = true;
+  el("btn-submit-type").disabled = true;
+  var dir = el("q-dir").value;
+  var isCorrect = false;
+  if (dir === "中譯英") {
+    isCorrect = userNorm === Q.current.e.replace(/[\s\u3000]+/g, " ").trim().toLowerCase();
+  } else {
+    var accepted = splitMeanings(Q.current.z);
+    var fullNorm = Q.current.z.replace(/[\s\u3000]+/g, " ").trim().toLowerCase();
+    isCorrect = userNorm === fullNorm || accepted.indexOf(userNorm) !== -1;
+  }
+  finalizeAnswer(isCorrect);
+}
+
+function addWrongDedupe(item) {
+  var k = itemKey(item);
+  if (!S.wr.some(function (x) { return itemKey(x) === k; })) {
+    S.wr.push({ b: item.b, c: item.c, u: item.u, e: item.e, z: item.z });
+    saveState();
+    updateCounts();
+    renderWrongList();
+  }
+}
+
+function finalizeAnswer(isCorrect) {
+  var fb = el("q-feedback");
+  if (isCorrect) {
+    Q.correctCount += 1;
+    fb.textContent = "答對 " + Q.current.e + " = " + Q.current.z;
+    fb.className = "feedback ok";
+  } else {
+    fb.textContent = "答錯 正解 " + Q.current.e + " = " + Q.current.z;
+    fb.className = "feedback bad";
+    addWrongDedupe(Q.current);
+  }
+  el("btn-next-q").classList.remove("hidden");
+}
+function makeWordRow(item, isBank, realIdx) {
+  var row = document.createElement("div");
+  row.className = "item-row";
+  var meta = document.createElement("div");
+  meta.className = "muted";
+  meta.textContent = item.b + " / " + item.c + " / " + item.u;
+  var en = document.createElement("div");
+  en.className = "item-en";
+  en.textContent = item.e;
+  var zh = document.createElement("div");
+  zh.className = "item-zh";
+  zh.textContent = item.z;
+  var actions = document.createElement("div");
+  actions.className = "item-actions";
+  var btnSpeak = document.createElement("button");
+  btnSpeak.type = "button";
+  btnSpeak.className = "btn sm";
+  btnSpeak.textContent = "朗讀";
+  btnSpeak.addEventListener("click", function () { speakEnglish(item.e); });
+  actions.appendChild(btnSpeak);
+  if (isBank) {
+    var btnFill = document.createElement("button");
+    btnFill.type = "button";
+    btnFill.className = "btn sm";
+    btnFill.textContent = "帶入同單元";
+    btnFill.addEventListener("click", function () {
+      el("add-b").value = item.b;
+      el("add-c").value = item.c;
+      el("add-u").value = item.u;
+      el("add-e").focus();
+    });
+    actions.appendChild(btnFill);
+  }
+  var btnDel = document.createElement("button");
+  btnDel.type = "button";
+  btnDel.className = "btn sm danger";
+  btnDel.textContent = isBank ? "刪除" : "移除";
+  btnDel.addEventListener("click", function () {
+    if (isBank) {
+      if (!confirm("確定刪除單字 " + item.e + " 嗎")) return;
+      S.it.splice(realIdx, 1);
+      saveState();
+      updateCounts();
+      syncQuizSelectors();
+      syncBankSelectors();
+      renderBankList();
+      if (!Q.isWrongMode) startQuizSession(false);
+    } else {
+      S.wr.splice(realIdx, 1);
+      saveState();
+      updateCounts();
+      renderWrongList();
+    }
+  });
+  actions.appendChild(btnDel);
+  row.appendChild(meta);
+  row.appendChild(en);
+  row.appendChild(zh);
+  row.appendChild(actions);
+  return row;
+}
+
+function renderWrongList() {
+  var box = el("wrong-list");
+  box.innerHTML = "";
+  if (S.wr.length === 0) {
+    box.textContent = "目前錯題本是空的";
+    return;
+  }
+  S.wr.forEach(function (item, idx) {
+    box.appendChild(makeWordRow(item, false, idx));
+  });
+}
+
+function renderBankList() {
+  var fb = el("f-b").value;
+  var fc = el("f-c").value;
+  var fu = el("f-u").value;
+  var filtered = emptyArr();
+  for (var i = 0; i < S.it.length; i++) {
+    var x = S.it[i];
+    if (fb !== "**ALL**" && x.b !== fb) continue;
+    if (fc !== "**ALL**" && x.c !== fc) continue;
+    if (fu !== "**ALL**" && x.u !== fu) continue;
+    filtered.push({ item: x, realIndex: i });
+  }
+  el("bank-summary").textContent = "篩選結果共 " + filtered.length + " 筆 總計 " + S.it.length + " 筆";
+  var box = el("bank-list");
+  box.innerHTML = "";
+  if (filtered.length === 0) {
+    box.textContent = "此篩選條件下尚無單字";
+    return;
+  }
+  filtered.forEach(function (entry) {
+    box.appendChild(makeWordRow(entry.item, true, entry.realIndex));
+  });
+}
+
+function switchTab(tabName) {
+  document.querySelectorAll(".tab-btn").forEach(function (t) {
+    t.classList.toggle("active", t.getAttribute("data-tab") === tabName);
+  });
+  el("panel-quiz").classList.toggle("active", tabName === "quiz");
+  el("panel-wrong").classList.toggle("active", tabName === "wrong");
+  el("panel-bank").classList.toggle("active", tabName === "bank");
+  if (tabName === "wrong") renderWrongList();
+  if (tabName === "bank") { syncBankSelectors(); renderBankList(); }
+}
+
+document.querySelectorAll(".tab-btn").forEach(function (btn) {
+  btn.addEventListener("click", function () { switchTab(btn.getAttribute("data-tab")); });
+});
+el("hue-slider").addEventListener("input", function (e) { applyHue(e.target.value); saveState(); });
+el("btn-toggle-ev").addEventListener("click", function () {
+  var box = el("ev-editor");
+  box.classList.toggle("hidden");
+  if (!box.classList.contains("hidden")) {
+    el("ev-name-in").value = S.ev.n || "";
+    el("ev-date-in").value = S.ev.d || "";
+  }
+});
+el("btn-save-ev").addEventListener("click", function () {
+  var d = el("ev-date-in").value;
+  if (!d) { alert("請選擇日期與時間"); return; }
+  S.ev = { n: el("ev-name-in").value.trim() || "重要目標倒計時", d: d };
+  saveState();
+  updateCountdown();
+  el("ev-editor").classList.add("hidden");
+});
+el("q-scope").addEventListener("change", function () { syncQuizSelectors(); startQuizSession(false); });
+el("q-book").addEventListener("change", function () { syncQuizSelectors(); startQuizSession(false); });
+el("q-ch").addEventListener("change", function () { syncQuizSelectors(); startQuizSession(false); });
+el("q-unit").addEventListener("change", function () { startQuizSession(false); });
+el("q-dir").addEventListener("change", renderQuestion);
+el("q-mode").addEventListener("change", renderQuestion);
+el("btn-reset-quiz").addEventListener("click", function () { startQuizSession(false); });
+el("btn-speak-q").addEventListener("click", function () { if (Q.current) speakEnglish(Q.current.e); });
+el("btn-submit-type").addEventListener("click", handleTypedSubmit);
+el("type-input").addEventListener("keydown", function (e) {
+  if (e.key === "Enter") {
+    e.preventDefault();
+    if (!Q.answered) { handleTypedSubmit(); } else { Q.idx += 1; renderQuestion(); }
+  }
+});
+el("btn-next-q").addEventListener("click", function () { Q.idx += 1; renderQuestion(); });
+el("btn-start-wrong").addEventListener("click", function () {
+  if (S.wr.length === 0) { alert("目前錯題本沒有題目"); return; }
+  switchTab("quiz");
+  startQuizSession(true);
+});
+el("btn-clear-wrong").addEventListener("click", function () {
+  if (S.wr.length === 0 || !confirm("確定要清空所有錯題嗎")) return;
+  S.wr = emptyArr();
+  saveState();
+  updateCounts();
+  renderWrongList();
+  if (Q.isWrongMode) startQuizSession(false);
+});
+el("btn-add-word").addEventListener("click", function () {
+  var b = el("add-b").value.trim() || "核心單字";
+  var c = el("add-c").value.trim() || "Ch1";
+  var u = el("add-u").value.trim() || "Unit1";
+  var e = el("add-e").value.trim();
+  var z = el("add-z").value.trim();
+  if (!e || !z) { alert("請填寫英文單字與中文釋義"); return; }
+  S.it.push({ b: b, c: c, u: u, e: e, z: z });
+  saveState();
+  el("add-e").value = "";
+  el("add-z").value = "";
+  updateCounts();
+  syncQuizSelectors();
+  syncBankSelectors();
+  renderBankList();
+  if (!Q.isWrongMode && Q.pool.length === 0) startQuizSession(false);
+  el("add-e").focus();
+});
+el("f-b").addEventListener("change", function () {
+  var fb = el("f-b").value;
+  var listB = fb === "**ALL**" ? S.it : S.it.filter(function (x) { return x.b === fb; });
+  fillSelect(el("f-c"), uniqueValues(listB, "c"), "**ALL**", "全部章節");
+  fillSelect(el("f-u"), uniqueValues(listB, "u"), "**ALL**", "全部單元");
+  renderBankList();
+});
+el("f-c").addEventListener("change", function () {
+  var fb = el("f-b").value;
+  var fc = el("f-c").value;
+  var listB = fb === "**ALL**" ? S.it : S.it.filter(function (x) { return x.b === fb; });
+  var listBC = fc === "**ALL**" ? listB : listB.filter(function (x) { return x.c === fc; });
+  fillSelect(el("f-u"), uniqueValues(listBC, "u"), "**ALL**", "全部單元");
+  renderBankList();
+});
+el("f-u").addEventListener("change", renderBankList);
+
+applyHue(S.h);
+updateCountdown();
+setInterval(updateCountdown, 1000);
+updateCounts();
+syncQuizSelectors();
+syncBankSelectors();
+if (S.it.length > 0) {
+  el("add-b").value = S.it[S.it.length - 1].b;
+  el("add-c").value = S.it[S.it.length - 1].c;
+  el("add-u").value = S.it[S.it.length - 1].u;
+}
+startQuizSession(false);
+})();
+</script>
+</body>
+</html>
